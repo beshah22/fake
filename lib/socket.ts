@@ -12,11 +12,6 @@ interface InterServerEvents {
   ping: () => void;
 }
 
-interface SocketData {
-  userId?: string;
-  username?: string;
-}
-
 declare global {
   namespace NodeJS {
     interface Global {
