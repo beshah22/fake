@@ -27,6 +27,22 @@ interface ChatWindowProps {
   conversation: Conversation;
 }
 
+interface IncomingMessagePayload {
+  id?: string;
+  content: string;
+  senderId: string;
+  sender?: { name?: string };
+  senderName?: string;
+  timestamp?: string | number | Date;
+  type?: 'TEXT' | 'IMAGE' | 'FILE' | string;
+  conversationId: string;
+}
+
+interface MessageStatusPayload {
+  messageId: string;
+  status: 'sent' | 'delivered' | 'read';
+}
+
 export function ChatWindow({ conversation }: ChatWindowProps) {
   const [message, setMessage] = useState('');
   const [messages, setMessages] = useState<Message[]>([]);
@@ -96,7 +112,7 @@ export function ChatWindow({ conversation }: ChatWindowProps) {
   }, [conversation.id]);
 
   // Enhanced message handlers
-  const handleNewMessage = useCallback((newMessage: any) => {
+  const handleNewMessage = useCallback((newMessage: IncomingMessagePayload) => {
     if (newMessage.conversationId === conversation.id) {
       const message: Message = {
         id: newMessage.id || `msg-${Date.now()}`,
@@ -104,7 +120,7 @@ export function ChatWindow({ conversation }: ChatWindowProps) {
         senderId: newMessage.senderId,
         senderName: newMessage.sender?.name || newMessage.senderName || 'Unknown',
         timestamp: newMessage.timestamp ? new Date(newMessage.timestamp) : new Date(),
-        type: newMessage.type || 'TEXT',
+        type: (newMessage.type as 'TEXT' | 'IMAGE' | 'FILE') || 'TEXT',
         conversationId: newMessage.conversationId,
         status: 'delivered'
       };
@@ -121,7 +137,7 @@ export function ChatWindow({ conversation }: ChatWindowProps) {
     }
   }, [conversation.id, throttledScrollToBottom]);
 
-  const handleMessageStatus = useCallback((data: any) => {
+  const handleMessageStatus = useCallback((data: MessageStatusPayload) => {
     setMessages(prev => 
       prev.map(msg => 
         msg.id === data.messageId ? { ...msg, status: data.status } : msg
@@ -158,23 +174,16 @@ export function ChatWindow({ conversation }: ChatWindowProps) {
     const value = e.target.value;
     setMessage(value);
 
-    // Handle typing indicators
-    if (value.trim() && user) {
-      startTyping(conversation.id, user.id, user.name);
-      
-      // Clear existing timeout
-      if (typingTimeoutRef.current) {
-        clearTimeout(typingTimeoutRef.current);
-      }
-      
-      // Set new timeout to stop typing
+    if (value.trim()) {
+      startTyping(conversation.id, user!.id, user!.name || 'You');
+      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
       typingTimeoutRef.current = setTimeout(() => {
-        stopTyping(conversation.id, user.id);
-      }, 1000);
-    } else if (!value.trim() && user) {
-      stopTyping(conversation.id, user.id);
+        stopTyping(conversation.id, user!.id);
+      }, 1500);
+    } else {
+      stopTyping(conversation.id, user!.id);
     }
-  }, [conversation.id, user, startTyping, stopTyping]);
+  }, [conversation.id, startTyping, stopTyping, user]);
 
   // Enhanced send message with optimistic updates
   const handleSendMessage = useCallback(async () => {

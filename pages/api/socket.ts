@@ -4,7 +4,7 @@ import { initSocket, type NextApiResponseServerIO } from '../../lib/socket';
 export default function handler(req: NextApiRequest, res: NextApiResponseServerIO) {
   if (req.method === 'POST') {
     // Initialize Socket.IO
-    const io = initSocket(res);
+    initSocket(res);
     
     res.status(200).json({ message: 'Socket.IO server initialized' });
   } else {

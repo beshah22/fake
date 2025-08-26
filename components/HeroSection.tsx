@@ -41,7 +41,7 @@ export function HeroSection() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.8, delay: 0.4 }}
             >
-              Transform your event with Sara Decor's signature style. Weddings, birthdays, showers — made magical.
+              Transform your event with Sara Decor’s signature style. Weddings, birthdays, showers — made magical.
             </motion.p>
 
             <motion.div

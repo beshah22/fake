@@ -33,7 +33,7 @@ export default function SignupPage() {
       } else {
         setError(result.error || 'Registration failed');
       }
-    } catch (err) {
+    } catch (_err) {
       setError('Network error. Please try again.');
     } finally {
       setIsLoading(false);

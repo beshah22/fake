@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { withAuth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { z } from 'zod';
@@ -7,7 +7,7 @@ const createDirectConversationSchema = z.object({
   userId: z.string().cuid('Invalid user ID'),
 });
 
-export const POST = withAuth(async (request: NextRequest, user: any) => {
+export const POST = withAuth(async (request, user) => {
   try {
     const body = await request.json();
     const { userId: otherUserId } = createDirectConversationSchema.parse(body);

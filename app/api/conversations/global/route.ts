@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { withAuth } from '@/lib/auth'
 import { prisma, addUserToGlobalChat } from '@/lib/prisma'
 
-export const GET = withAuth(async (request: NextRequest, user: any) => {
+export const GET = withAuth(async (request: NextRequest, user) => {
   try {
     // Find or create global conversation
     let conversation = await prisma.conversation.findFirst({

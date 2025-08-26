@@ -4,7 +4,8 @@ import { cn } from "../../lib/utils"
 
 export interface InputProps
   extends React.InputHTMLAttributes<HTMLInputElement> {
-  // Additional props can be added here if needed
+  /** Optional data-testid for testing */
+  'data-testid'?: string;
 }
 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(

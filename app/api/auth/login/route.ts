@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { generateToken, comparePassword, sanitizeUser } from '@/lib/auth';
+import { generateToken, comparePassword } from '@/lib/auth';
 import { z } from 'zod';
 
 const loginSchema = z.object({

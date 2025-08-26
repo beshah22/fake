@@ -94,7 +94,7 @@ export async function PUT(request: NextRequest) {
     }
 
     // Prepare update data
-    const updateData: any = {
+    const updateData: Partial<{ name: string; email: string; bio: string | null; avatar: string | null; updatedAt: Date }> = {
       updatedAt: new Date()
     };
 

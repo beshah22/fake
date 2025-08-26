@@ -48,7 +48,7 @@ export function WhyChooseUs() {
             Why Choose <span className="text-[#D32F2F]">Sara Decor</span>
           </h2>
           <p className="text-lg text-[#555555] max-w-2xl mx-auto">
-            We're not just decorators — we're storytellers who bring emotion and elegance to every event setup.
+            We’re not just decorators — we’re storytellers who bring emotion and elegance to every event setup.
           </p>
         </motion.div>
 
@@ -112,7 +112,7 @@ export function WhyChooseUs() {
         >
           <div className="text-4xl text-[#D32F2F] mb-4">💫</div>
           <blockquote className="text-xl md:text-2xl font-medium text-[#1A1A1A] mb-4 font-['Playfair_Display'] italic">
-            "We design with purpose. We decorate with heart."
+            &quot;We design with purpose. We decorate with heart.&quot;
           </blockquote>
           <cite className="text-[#555555] font-medium">— Sara Mekdes, Founder</cite>
         </motion.div>

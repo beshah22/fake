@@ -1,11 +1,11 @@
 import { Server as NetServer } from 'http';
-import { NextApiRequest, NextApiResponse } from 'next';
-import { Server as SocketIOServer } from 'socket.io';
+import { NextApiResponse } from 'next';
+import { Server as SocketIOServer, Socket } from 'socket.io';
 import { addUserToGlobalChat, prisma } from './prisma';
 
-interface SocketData {
+interface SocketDataShape {
   userId?: string;
-  username?: string;
+  sessionId?: string;
 }
 
 interface InterServerEvents {
@@ -13,11 +13,8 @@ interface InterServerEvents {
 }
 
 declare global {
-  namespace NodeJS {
-    interface Global {
-      io: SocketIOServer | undefined;
-    }
-  }
+  // eslint-disable-next-line no-var
+  var io: SocketIOServer | undefined;
 }
 
 export type NextApiResponseServerIO = NextApiResponse & {
@@ -71,7 +68,7 @@ export const initSocket = (res: NextApiResponseServerIO) => {
       transports: ['websocket', 'polling'],
     });
 
-    io.on('connection', (socket) => {
+    io.on('connection', (socket: Socket) => {
       console.log(`Socket connected: ${socket.id}`);
 
       // Enhanced global chat join with session support
@@ -112,23 +109,23 @@ export const initSocket = (res: NextApiResponseServerIO) => {
             userId,
             socketId: socket.id,
             sessionId,
-            rooms: new Set()
+            rooms: new Set<string>()
           };
           sessionData.rooms.add(roomId);
           userSessions.set(`${userId}-${sessionId}`, sessionData);
 
           // Track active sessions for this user
           if (!activeUserSessions.has(userId)) {
-            activeUserSessions.set(userId, new Set());
+            activeUserSessions.set(userId, new Set<string>());
           }
           activeUserSessions.get(userId)?.add(sessionId);
 
           // Store session info in socket for cleanup
-          socket.data.userId = userId;
-          socket.data.sessionId = sessionId;
+          (socket.data as SocketDataShape).userId = userId;
+          (socket.data as SocketDataShape).sessionId = sessionId;
 
           // Only emit user status if this is their first session
-          if (activeUserSessions.get(userId)?.size === 1) {
+          if ((activeUserSessions.get(userId)?.size || 0) === 1) {
             io.emit('userStatus', { userId, online: true });
           }
 
@@ -145,8 +142,8 @@ export const initSocket = (res: NextApiResponseServerIO) => {
       // Enhanced private conversation join
       socket.on('joinPrivate', (conversationId: string) => {
         try {
-          const userId = socket.data.userId;
-          const sessionId = socket.data.sessionId;
+          const userId = (socket.data as SocketDataShape).userId;
+          const sessionId = (socket.data as SocketDataShape).sessionId;
           
           if (!userId || !sessionId) {
             console.warn('No userId or sessionId found in socket data for private join');
@@ -158,7 +155,7 @@ export const initSocket = (res: NextApiResponseServerIO) => {
             userId,
             socketId: socket.id,
             sessionId,
-            rooms: new Set()
+            rooms: new Set<string>()
           };
           
           const roomId = `private-${conversationId}`;
@@ -183,7 +180,7 @@ export const initSocket = (res: NextApiResponseServerIO) => {
       });
 
       // Enhanced message sending with better error handling
-      socket.on('sendMessage', async (data: any) => {
+      socket.on('sendMessage', async (data: { conversationId: string; senderId: string; content: string; type?: 'TEXT' | 'IMAGE' | 'FILE'; replyToId?: string; tempId?: string }) => {
         try {
           const { conversationId, senderId, content, type = 'TEXT', replyToId, tempId } = data;
 
@@ -197,7 +194,7 @@ export const initSocket = (res: NextApiResponseServerIO) => {
           }
 
           // Validate user authorization
-          const userId = socket.data.userId;
+          const userId = (socket.data as SocketDataShape).userId;
           if (userId !== senderId) {
             socket.emit('error', { 
               message: 'Unauthorized to send message',
@@ -243,7 +240,7 @@ export const initSocket = (res: NextApiResponseServerIO) => {
             conversationId: message.conversationId,
             timestamp: message.createdAt,
             createdAt: message.createdAt,
-            status: 'sent',
+            status: 'sent' as const,
             tempId
           };
 
@@ -313,7 +310,7 @@ export const initSocket = (res: NextApiResponseServerIO) => {
       // Enhanced offline handling with session awareness
       socket.on('goOffline', async (userId: string) => {
         try {
-          const sessionId = socket.data.sessionId;
+          const sessionId = (socket.data as SocketDataShape).sessionId;
           if (!sessionId) return;
 
           // Remove this session
@@ -325,7 +322,7 @@ export const initSocket = (res: NextApiResponseServerIO) => {
             activeUserSessions.get(userId)?.delete(sessionId);
             
             // Only mark user offline if no other sessions exist
-            if (activeUserSessions.get(userId)?.size === 0) {
+            if ((activeUserSessions.get(userId)?.size || 0) === 0) {
               await prisma.user.update({
                 where: { id: userId },
                 data: { 
@@ -350,8 +347,8 @@ export const initSocket = (res: NextApiResponseServerIO) => {
         console.log(`Socket disconnected: ${socket.id}`);
         
         try {
-          const userId = socket.data.userId;
-          const sessionId = socket.data.sessionId;
+          const userId = (socket.data as SocketDataShape).userId;
+          const sessionId = (socket.data as SocketDataShape).sessionId;
           
           if (userId && sessionId) {
             // Clean up this session
@@ -363,7 +360,7 @@ export const initSocket = (res: NextApiResponseServerIO) => {
               activeUserSessions.get(userId)?.delete(sessionId);
               
               // Only mark offline if no other sessions exist
-              if (activeUserSessions.get(userId)?.size === 0) {
+              if ((activeUserSessions.get(userId)?.size || 0) === 0) {
                 await prisma.user.update({
                   where: { id: userId },
                   data: { 
