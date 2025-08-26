@@ -2,7 +2,7 @@
 
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 import { Check, CheckCheck, Clock } from 'lucide-react';
-import { formatTime } from '../../lib/utils';
+import { formatTime } from '@/lib/utils';
 
 interface Message {
   id: string;

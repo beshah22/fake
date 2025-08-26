@@ -68,7 +68,7 @@ export function Testimonials() {
             What Our <span className="text-[#D32F2F]">Clients Say</span>
           </h2>
           <p className="text-lg text-[#555555] max-w-2xl mx-auto">
-            Don't just take our word for it. Here's what our satisfied clients have to say about their experience with Sara Decor.
+            Don’t just take our word for it. Here’s what our satisfied clients have to say about their experience with Sara Decor.
           </p>
         </motion.div>
 
@@ -96,7 +96,7 @@ export function Testimonials() {
 
               {/* Testimonial Text */}
               <blockquote className="text-[#555555] mb-6 leading-relaxed">
-                "{testimonial.text}"
+                &quot;{testimonial.text}&quot;
               </blockquote>
 
               {/* Client Info */}

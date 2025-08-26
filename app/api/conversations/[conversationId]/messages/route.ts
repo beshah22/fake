@@ -1,19 +1,20 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { withAuth } from '@/lib/auth';
+import { NextResponse, type NextRequest } from 'next/server';
+import { getUserFromRequest } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 
-export const GET = withAuth(async (
-  request: NextRequest,
-  user: any,
-  { params }: { params: { conversationId: string } }
-) => {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function GET(request: NextRequest, context: any) {
   try {
-    const { conversationId } = params;
+    const user = await getUserFromRequest(request);
+    if (!user) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+    }
+
+    const { conversationId } = context.params as { conversationId: string };
     const { searchParams } = new URL(request.url);
     const cursor = searchParams.get('cursor');
     const limit = parseInt(searchParams.get('limit') || '50');
 
-    // Verify user is a participant in this conversation
     const participant = await prisma.participant.findUnique({
       where: {
         userId_conversationId: {
@@ -30,53 +31,32 @@ export const GET = withAuth(async (
       );
     }
 
-    // Build query conditions
-    const whereConditions: any = {
+    const whereConditions: { conversationId: string; isDeleted: boolean; id?: { lt: string } } = {
       conversationId,
       isDeleted: false
     };
 
     if (cursor) {
-      whereConditions.id = {
-        lt: cursor
-      };
+      whereConditions.id = { lt: cursor };
     }
 
-    // Fetch messages
     const messages = await prisma.message.findMany({
       where: whereConditions,
       include: {
         sender: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            avatar: true
-          }
+          select: { id: true, name: true, email: true, avatar: true }
         },
         replyTo: {
           include: {
-            sender: {
-              select: {
-                id: true,
-                name: true
-              }
-            }
+            sender: { select: { id: true, name: true } }
           }
         },
-        messageStatus: {
-          where: {
-            userId: user.id
-          }
-        }
+        messageStatus: { where: { userId: user.id } }
       },
-      orderBy: {
-        createdAt: 'desc'
-      },
+      orderBy: { createdAt: 'desc' },
       take: limit
     });
 
-    // Mark messages as delivered if they haven't been already
     const undeliveredMessages = messages.filter(msg => 
       msg.senderId !== user.id && 
       !msg.messageStatus.some(status => status.status === 'DELIVERED')
@@ -87,26 +67,15 @@ export const GET = withAuth(async (
         undeliveredMessages.map(msg =>
           prisma.messageStatus.upsert({
             where: {
-              messageId_userId: {
-                messageId: msg.id,
-                userId: user.id
-              }
+              messageId_userId: { messageId: msg.id, userId: user.id }
             },
-            update: {
-              status: 'DELIVERED',
-              timestamp: new Date()
-            },
-            create: {
-              messageId: msg.id,
-              userId: user.id,
-              status: 'DELIVERED'
-            }
+            update: { status: 'DELIVERED', timestamp: new Date() },
+            create: { messageId: msg.id, userId: user.id, status: 'DELIVERED' }
           })
         )
       );
     }
 
-    // Format messages for frontend
     const formattedMessages = messages.map(msg => ({
       id: msg.id,
       content: msg.content,
@@ -120,19 +89,11 @@ export const GET = withAuth(async (
       status: msg.messageStatus[0]?.status === 'READ' ? 'read' : 
               msg.messageStatus[0]?.status === 'DELIVERED' ? 'delivered' : 'sent',
       isOwn: msg.senderId === user.id
-    })).reverse(); // Reverse to show oldest first
+    })).reverse();
 
-    // Update participant's last read timestamp
     await prisma.participant.update({
-      where: {
-        userId_conversationId: {
-          userId: user.id,
-          conversationId
-        }
-      },
-      data: {
-        lastReadAt: new Date()
-      }
+      where: { userId_conversationId: { userId: user.id, conversationId } },
+      data: { lastReadAt: new Date() }
     });
 
     return NextResponse.json({
@@ -148,4 +109,4 @@ export const GET = withAuth(async (
       { status: 500 }
     );
   }
-});
+}

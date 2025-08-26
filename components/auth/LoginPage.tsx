@@ -51,8 +51,8 @@ export function LoginPage({ onLogin, onNavigate, onModeSwitch }: LoginPageProps)
       if (!success) {
         setError('Invalid email or password');
       }
-    } catch (err) {
-      setError('Something went wrong. Please try again.');
+    } catch (_err) {
+      setError('Network error. Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -178,7 +178,7 @@ export function LoginPage({ onLogin, onNavigate, onModeSwitch }: LoginPageProps)
 
           <div className="mt-6 text-center">
             <p className="text-sm text-gray-600 text-center">
-              Don't have an account?{' '}
+              Don’t have an account?{' '}
               <button
                 type="button"
                 onClick={onModeSwitch}

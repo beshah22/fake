@@ -149,7 +149,7 @@ export function UserSearch() {
               <Search className="w-6 h-6 text-gray-400" />
             </div>
             <p className="text-sm text-gray-500">
-              Search for users by name or email to start a conversation
+              &quot;Start typing to search for users by name or email.&quot;
             </p>
           </div>
         ) : localQuery.trim().length < 2 ? (
@@ -169,7 +169,7 @@ export function UserSearch() {
               <User className="w-6 h-6 text-gray-400" />
             </div>
             <p className="text-sm text-gray-500">
-              No users found matching "{localQuery}"
+              &quot;No results found. Try a different query.&quot;
             </p>
           </div>
         ) : (

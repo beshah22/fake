@@ -1,8 +1,8 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { withAuth } from '@/lib/auth';
+import { NextResponse } from 'next/server';
+import { withAuthRoute } from '@/lib/auth';
 import { getUserConversations, prisma } from '@/lib/prisma';
 
-export const GET = withAuth(async (request: NextRequest, user: any) => {
+export const GET = withAuthRoute(async (request, _context, user) => {
   try {
     // Get conversations with message count for unread badge
     const conversations = await getUserConversations(user.id);

@@ -1,7 +1,8 @@
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse, type NextRequest } from 'next/server';
 import { prisma } from './prisma';
+import type { User } from '@prisma/client';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'your-super-secret-jwt-key-change-in-production';
 
@@ -24,20 +25,23 @@ interface RegisterCredentials {
   password: string;
 }
 
+export type AuthUser = Pick<
+  User,
+  'id' | 'name' | 'email' | 'avatar' | 'bio' | 'isOnline' | 'lastSeen' | 'createdAt' | 'updatedAt'
+>;
+
 export interface AuthResult {
-  user: any;
+  user: AuthUser;
   token: string;
-  refreshToken: string;
+  refreshToken: string | null;
 }
 
-// Generate JWT token
 export function generateToken(payload: { userId: string; email: string; sessionId?: string }): string {
   return jwt.sign(payload, JWT_SECRET, {
-    expiresIn: '7d', // Token expires in 7 days
+    expiresIn: '7d',
   });
 }
 
-// Verify JWT token
 export function verifyToken(token: string): JWTPayload | null {
   try {
     const decoded = jwt.verify(token, JWT_SECRET) as JWTPayload;
@@ -48,26 +52,22 @@ export function verifyToken(token: string): JWTPayload | null {
   }
 }
 
-// Hash password
 export async function hashPassword(password: string): Promise<string> {
   const saltRounds = 12;
   return bcrypt.hash(password, saltRounds);
 }
 
-// Compare password with hash
 export async function comparePassword(password: string, hash: string): Promise<boolean> {
   return bcrypt.compare(password, hash);
 }
 
-// Extract token from Authorization header
 export function extractTokenFromHeader(authHeader: string | null): string | null {
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return null;
   }
-  return authHeader.substring(7); // Remove 'Bearer ' prefix
+  return authHeader.substring(7);
 }
 
-// Middleware function to verify authentication
 export function requireAuth(token: string | null): JWTPayload {
   if (!token) {
     throw new Error('Authentication required');
@@ -81,13 +81,11 @@ export function requireAuth(token: string | null): JWTPayload {
   return payload;
 }
 
-// Higher-order function for API route authentication
-export function withAuth<T extends any[]>(
-  handler: (request: NextRequest, user: any, ...args: T) => Promise<NextResponse>
+export function withAuth<T extends unknown[]>(
+  handler: (request: Request, user: AuthUser, ...args: T) => Promise<NextResponse>
 ) {
-  return async (request: NextRequest, ...args: T): Promise<NextResponse> => {
+  return async (request: Request, ...args: T): Promise<NextResponse> => {
     try {
-      // Extract token from Authorization header
       const authHeader = request.headers.get('authorization');
       const token = extractTokenFromHeader(authHeader);
 
@@ -98,7 +96,6 @@ export function withAuth<T extends any[]>(
         );
       }
 
-      // Verify token
       const payload = verifyToken(token);
       if (!payload) {
         return NextResponse.json(
@@ -107,7 +104,6 @@ export function withAuth<T extends any[]>(
         );
       }
 
-      // Get user from database
       const user = await prisma.user.findUnique({
         where: { id: payload.userId },
         select: {
@@ -130,8 +126,7 @@ export function withAuth<T extends any[]>(
         );
       }
 
-      // Call the original handler with user data
-      return handler(request, user, ...args);
+      return handler(request, user as AuthUser, ...args);
     } catch (error) {
       console.error('Auth middleware error:', error);
       return NextResponse.json(
@@ -142,7 +137,93 @@ export function withAuth<T extends any[]>(
   };
 }
 
-// Generate a secure random string (for password reset tokens, etc.)
+// App Router helper that preserves (request, context) while injecting user as 3rd arg
+export function withAuthRoute<Context extends Record<string, unknown> = { params?: Record<string, string> }>(
+  handler: (request: NextRequest, context: Context, user: AuthUser) => Promise<NextResponse>
+) {
+  return async (request: NextRequest, context: Context): Promise<NextResponse> => {
+    try {
+      const authHeader = request.headers.get('authorization');
+      const token = extractTokenFromHeader(authHeader);
+
+      if (!token) {
+        return NextResponse.json(
+          { error: 'Authentication required' },
+          { status: 401 }
+        );
+      }
+
+      const payload = verifyToken(token);
+      if (!payload) {
+        return NextResponse.json(
+          { error: 'Invalid or expired token' },
+          { status: 401 }
+        );
+      }
+
+      const user = await prisma.user.findUnique({
+        where: { id: payload.userId },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          avatar: true,
+          bio: true,
+          isOnline: true,
+          lastSeen: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      });
+
+      if (!user) {
+        return NextResponse.json(
+          { error: 'User not found' },
+          { status: 404 }
+        );
+      }
+
+      return handler(request, context, user as AuthUser);
+    } catch (error) {
+      console.error('Auth middleware error:', error);
+      return NextResponse.json(
+        { error: 'Authentication failed' },
+        { status: 401 }
+      );
+    }
+  };
+}
+
+export async function getUserFromRequest(request: NextRequest): Promise<AuthUser | null> {
+  try {
+    const authHeader = request.headers.get('authorization');
+    const token = extractTokenFromHeader(authHeader);
+    if (!token) return null;
+
+    const payload = verifyToken(token);
+    if (!payload) return null;
+
+    const user = await prisma.user.findUnique({
+      where: { id: payload.userId },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        avatar: true,
+        bio: true,
+        isOnline: true,
+        lastSeen: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+
+    return (user as AuthUser) || null;
+  } catch {
+    return null;
+  }
+}
+
 export function generateSecureToken(length: number = 32): string {
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
   let result = '';
@@ -152,7 +233,6 @@ export function generateSecureToken(length: number = 32): string {
   return result;
 }
 
-// Check if token is expired
 export function isTokenExpired(token: string): boolean {
   try {
     const decoded = jwt.decode(token) as JWTPayload;
@@ -165,15 +245,13 @@ export function isTokenExpired(token: string): boolean {
   }
 }
 
-// Refresh token (generate new token with same payload but extended expiry)
-export function refreshToken(token: string): string | null {
+export function refreshExistingToken(token: string): string | null {
   try {
     const payload = verifyToken(token);
     if (!payload) {
       return null;
     }
 
-    // Generate new token with same payload
     return generateToken({
       userId: payload.userId,
       email: payload.email,
@@ -184,15 +262,8 @@ export function refreshToken(token: string): string | null {
   }
 }
 
-// Hash email for consistent user identification
 export function hashEmail(email: string): string {
   return bcrypt.hashSync(email.toLowerCase().trim(), 10);
-}
-
-// Sanitize user data for API responses
-export function sanitizeUser(user: any) {
-  const { password, ...sanitizedUser } = user;
-  return sanitizedUser;
 }
 
 export const authenticateUser = async (credentials: LoginCredentials): Promise<AuthResult> => {
@@ -209,6 +280,7 @@ export const authenticateUser = async (credentials: LoginCredentials): Promise<A
       lastSeen: true,
       createdAt: true,
       updatedAt: true,
+      password: true,
     },
   });
 
@@ -216,7 +288,7 @@ export const authenticateUser = async (credentials: LoginCredentials): Promise<A
     throw new Error('User not found');
   }
 
-  const isValid = await comparePassword(password, user.passwordHash);
+  const isValid = await comparePassword(password, user.password);
   if (!isValid) {
     throw new Error('Invalid password');
   }
@@ -227,12 +299,24 @@ export const authenticateUser = async (credentials: LoginCredentials): Promise<A
     sessionId: 'session-id'
   });
 
-  const refreshToken = refreshToken(token);
+  const newRefreshToken = refreshExistingToken(token);
+
+  const safeUser: AuthUser = {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    avatar: user.avatar,
+    bio: user.bio,
+    isOnline: user.isOnline,
+    lastSeen: user.lastSeen,
+    createdAt: user.createdAt,
+    updatedAt: user.updatedAt,
+  };
 
   return {
-    user,
+    user: safeUser,
     token,
-    refreshToken
+    refreshToken: newRefreshToken
   };
 };
 
@@ -243,7 +327,7 @@ export const createUser = async (credentials: RegisterCredentials): Promise<Auth
     data: {
       name,
       email,
-      passwordHash: hashedPassword,
+      password: hashedPassword,
     },
     select: {
       id: true,
@@ -264,26 +348,11 @@ export const createUser = async (credentials: RegisterCredentials): Promise<Auth
     sessionId: 'session-id'
   });
 
-  const refreshToken = refreshToken(token);
+  const newRefreshToken = refreshExistingToken(token);
 
   return {
-    user,
+    user: user as AuthUser,
     token,
-    refreshToken
+    refreshToken: newRefreshToken
   };
-};
-
-export default {
-  generateToken,
-  verifyToken,
-  hashPassword,
-  comparePassword,
-  extractTokenFromHeader,
-  requireAuth,
-  withAuth,
-  generateSecureToken,
-  isTokenExpired,
-  refreshToken,
-  hashEmail,
-  sanitizeUser
 };

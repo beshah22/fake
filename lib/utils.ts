@@ -22,6 +22,12 @@ export function formatMessageTime(date: Date): string {
   });
 }
 
+// Added: public utility to format time consistently across app
+export const formatTime = (timestamp: Date | string) => {
+  const date = new Date(timestamp);
+  return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
 // Format relative time (e.g., "2 hours ago")
 export function getRelativeTime(date: Date): string {
   const now = new Date();
